@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Interactive Blog Platform</title>
+<style>
+body{margin:0;font-family:Arial,sans-serif;background:linear-gradient(135deg,#0f172a,#1d4ed8,#020617);color:#fff}
+header{padding:20px;background:rgba(255,255,255,.08);backdrop-filter:blur(10px);position:sticky;top:0}
+.container{max-width:1100px;margin:auto;padding:0 20px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+button{border:none;border-radius:12px;padding:10px 16px;font-weight:bold;cursor:pointer}
+.btn-blue{background:#3b82f6;color:#fff}.btn-green{background:#10b981;color:#fff}
+.btn-purple{background:#8b5cf6;color:#fff}.btn-red{background:#ef4444;color:#fff}
+.btn-gray{background:#475569;color:#fff}.btn-amber{background:#f59e0b;color:#fff}
+.card{background:rgba(255,255,255,.08);backdrop-filter:blur(10px);border-radius:24px;padding:24px;margin-top:20px}
+input,textarea{width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#fff;margin:8px 0}
+textarea{min-height:140px}
+.hidden{display:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px}
+.comment{background:rgba(255,255,255,.08);padding:8px 12px;border-radius:10px;margin:6px 0}
+#message{margin-top:20px;padding:12px 16px;border-radius:12px;background:rgba(16,185,129,.2)}
+.small{font-size:12px;color:#bfdbfe}
+.nav button{background:rgba(255,255,255,.1);color:#fff}
+.nav button.active{background:#3b82f6}
+</style>
+</head>
+<body>
+<header>
+  <div class="container row">
+    <div>
+      <h1 style="margin:0">📝 Interactive Blog Platform</h1>
+      <div class="small">Working Register & Login System</div>
+    </div>
+    <div class="nav row" id="nav"></div>
+    <div class="row" id="authButtons"></div>
+  </div>
+</header>
+
+<div class="container">
+  <div id="message">Welcome to your interactive blog platform!</div>
+
+  <section id="home" class="card">
+    <h2>Welcome to Your Blog Platform 🚀</h2>
+    <p>Register, login, create posts, edit content, delete articles, and add comments.</p>
+    <button class="btn-blue" onclick="startWriting()">Start Writing</button>
+  </section>
+
+  <section id="auth" class="card hidden">
+    <h2 id="authTitle">Login</h2>
+    <input id="username" placeholder="Username">
+    <input id="email" placeholder="Email" class="hidden">
+    <input id="password" type="password" placeholder="Password">
+    <input id="confirmPassword" type="password" placeholder="Confirm Password" class="hidden">
+    <button class="btn-blue" onclick="submitAuth()" id="authSubmit">Login</button>
+    <button class="btn-gray" onclick="toggleAuth()" id="authToggle">Don't have an account? Register</button>
+    <p class="small" id="demoText">Demo account: admin / admin123</p>
+  </section>
+
+  <section id="create" class="card hidden">
+    <h2 id="createTitle">Create New Blog Post</h2>
+    <input id="postTitle" placeholder="Enter post title">
+    <textarea id="postContent" placeholder="Write your blog content here..."></textarea>
+    <button class="btn-green" onclick="publishPost()" id="publishBtn">Publish Post</button>
+    <button class="btn-gray" onclick="clearPostForm()">Clear</button>
+  </section>
+
+  <section id="posts" class="card hidden">
+    <h2>All Posts</h2>
+    <div id="postsGrid" class="grid"></div>
+  </section>
+</div>
+
+<script>
+let isLoggedIn = false;
+let currentUser = '';
+let authMode = 'login';
+let editingId = null;
+
+let users = [
+  { username:'admin', email:'admin@example.com', password:'admin123' }
+];
+
+let posts = [
+  {
+    id: 1,
+    title: 'Getting Started with Web Development',
+    author: 'Likhith Ponna',
+    content: 'Learn HTML, CSS, and JavaScript to build modern websites and applications.',
+    comments: [
+      { user: 'Rahul', text: 'Great introduction!' },
+      { user: 'Sneha', text: 'Very helpful for beginners.' }
+    ]
+  },
+  {
+    id: 2,
+    title: 'Why Learn Node.js?',
+    author: 'Admin',
+    content: 'Node.js allows you to build fast and scalable backend applications using JavaScript.',
+    comments: [{ user: 'Kiran', text: 'Node.js is awesome!' }]
+  }
+];
+
+function showMessage(text){
+  document.getElementById('message').textContent = text;
+}
+
+function renderNav(){
+  const nav = document.getElementById('nav');
+  const tabs = ['home'];
+  if (isLoggedIn) tabs.push('create');
+  tabs.push('posts');
+
+  nav.innerHTML = '';
+  tabs.forEach(tab=>{
+    const btn = document.createElement('button');
+    btn.textContent = tab === 'create' ? 'Create Post' : (tab === 'posts' ? 'All Posts' : 'Home');
+    btn.onclick = ()=>showSection(tab);
+    nav.appendChild(btn);
+  });
+
+  const auth = document.getElementById('authButtons');
+  auth.innerHTML = '';
+  if (isLoggedIn){
+    auth.innerHTML = `<span class="small" style="padding:10px">${currentUser}</span>
+      <button class="btn-red" onclick="logout()">Logout</button>`;
+  } else {
+    auth.innerHTML = `
+      <button class="btn-green" onclick="openAuth('login')">Login</button>
+      <button class="btn-purple" onclick="openAuth('register')">Register</button>`;
+  }
+}
+
+function showSection(id){
+  ['home','auth','create','posts'].forEach(sec=>{
+    document.getElementById(sec).classList.add('hidden');
+  });
+  document.getElementById(id).classList.remove('hidden');
+  if (id === 'posts') renderPosts();
+}
+
+function openAuth(mode){
+  authMode = mode;
+  const isRegister = mode === 'register';
+  document.getElementById('authTitle').textContent = isRegister ? 'Register' : 'Login';
+  document.getElementById('authSubmit').textContent = isRegister ? 'Create Account' : 'Login';
+  document.getElementById('authToggle').textContent =
+    isRegister ? 'Already have an account? Login' : "Don't have an account? Register";
+  document.getElementById('email').classList.toggle('hidden', !isRegister);
+  document.getElementById('confirmPassword').classList.toggle('hidden', !isRegister);
+  document.getElementById('demoText').classList.toggle('hidden', isRegister);
+  clearAuthForm();
+  showSection('auth');
+}
+
+function toggleAuth(){
+  openAuth(authMode === 'login' ? 'register' : 'login');
+}
+
+function clearAuthForm(){
+  ['username','email','password','confirmPassword'].forEach(id=>document.getElementById(id).value='');
+}
+
+function submitAuth(){
+  const username = document.getElementById('username').value.trim();
+  const email = document.getElementById('email').value.trim();
+  const password = document.getElementById('password').value;
+  const confirm = document.getElementById('confirmPassword').value;
+
+  if (authMode === 'register'){
+    if (!username || !email || !password || !confirm) return showMessage('Please fill in all registration fields.');
+    if (password !== confirm) return showMessage('Passwords do not match.');
+    if (users.some(u => u.username === username || u.email === email))
+      return showMessage('User already exists. Please login instead.');
+    users.push({username,email,password});
+    isLoggedIn = true; currentUser = username;
+    showMessage('Account created successfully! Welcome, ' + username + '.');
+  } else {
+    const user = users.find(u => u.username === username && u.password === password);
+    if (!user) return showMessage('Invalid username or password.');
+    isLoggedIn = true; currentUser = user.username;
+    showMessage('Welcome back, ' + user.username + '!');
+  }
+  renderNav();
+  showSection('home');
+}
+
+function logout(){
+  isLoggedIn = false;
+  currentUser = '';
+  renderNav();
+  showMessage('Logged out successfully.');
+  showSection('home');
+}
+
+function startWriting(){
+  if (!isLoggedIn){
+    showMessage('Please register or login to start writing your blog.');
+    openAuth('register');
+    return;
+  }
+  showSection('create');
+}
+
+function clearPostForm(){
+  editingId = null;
+  document.getElementById('createTitle').textContent = 'Create New Blog Post';
+  document.getElementById('publishBtn').textContent = 'Publish Post';
+  document.getElementById('postTitle').value = '';
+  document.getElementById('postContent').value = '';
+}
+
+function publishPost(){
+  const title = document.getElementById('postTitle').value.trim();
+  const content = document.getElementById('postContent').value.trim();
+  if (!isLoggedIn) return openAuth('login');
+  if (!title || !content) return showMessage('Please enter both title and content.');
+
+  if (editingId){
+    const post = posts.find(p => p.id === editingId);
+    post.title = title;
+    post.content = content;
+    showMessage('Post updated successfully!');
+  } else {
+    posts.unshift({
+      id: Date.now(),
+      title, content,
+      author: currentUser,
+      comments: []
+    });
+    showMessage('New post published!');
+  }
+  clearPostForm();
+  showSection('posts');
+}
+
+function editPost(id){
+  const post = posts.find(p => p.id === id);
+  editingId = id;
+  document.getElementById('createTitle').textContent = 'Edit Blog Post';
+  document.getElementById('publishBtn').textContent = 'Update Post';
+  document.getElementById('postTitle').value = post.title;
+  document.getElementById('postContent').value = post.content;
+  showSection('create');
+}
+
+function deletePost(id){
+  posts = posts.filter(p => p.id !== id);
+  showMessage('Post deleted successfully.');
+  renderPosts();
+}
+
+function addComment(id){
+  const input = document.getElementById('comment-' + id);
+  const text = input.value.trim();
+  if (!text) return showMessage('Please write a comment first.');
+  const post = posts.find(p => p.id === id);
+  post.comments.push({ user: isLoggedIn ? currentUser : 'Guest', text });
+  input.value = '';
+  showMessage('Comment posted!');
+  renderPosts();
+}
+
+function renderPosts(){
+  const grid = document.getElementById('postsGrid');
+  grid.innerHTML = '';
+  posts.forEach(post => {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.style.marginTop = '0';
+    card.innerHTML = `
+      <h3>${post.title}</h3>
+      <div class="small">By ${post.author}</div>
+      <p>${post.content}</p>
+      <button class="btn-amber" onclick="editPost(${post.id})">Edit</button>
+      <button class="btn-red" onclick="deletePost(${post.id})">Delete</button>
+      <h4>💬 Comments (${post.comments.length})</h4>
+      ${post.comments.map(c => `<div class="comment"><strong>${c.user}:</strong> ${c.text}</div>`).join('')}
+      <input id="comment-${post.id}" placeholder="Write a comment...">
+      <button class="btn-blue" onclick="addComment(${post.id})">Post Comment</button>
+    `;
+    grid.appendChild(card);
+  });
+}
+
+renderNav();
+showSection('home');
+</script>
+</body>
+</html>
